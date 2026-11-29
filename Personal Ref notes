@@ -1,0 +1,17 @@
+Main tasks:
+1. Movement and shape changing
+
+2. Docking and undocking
+
+3. Control and position estimation
+
+
+Wheel Encoders: Rotary sensor attached to a wheel or motor shaft that converts rotational motion into electrical pulses to measure speed, distance, and direction.
+IMU: Measures object's specific force, angular rate, and sometimes orientation in space. --> Accelerometer, Gyroscope, Magnetometer.
+N20 6V 100 RPM geared motor with encoder: Compact DC micro metal gear motor with an integrated magnetic/Hall encoder for speed and position feedback.
+Integrated magnetic encoder: Combines magnetic sensing elements, signal processing, and often a bearing, motor, or guideway directly into a single compact unit or chip to measure position, angle, or speed without physical contact.
+
+
+
+Can a ball screw be used for linearised motion? i.e. convert rotational to linear
+No.of pins required in esp32?
