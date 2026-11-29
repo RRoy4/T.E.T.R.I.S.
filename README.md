@@ -46,16 +46,14 @@
 
 | Part | Qty | Price |
 |---|---|---|
-| N20 100 RPM motor with encoder | 2 | |
-| MG90S servo (180 degree) | 1 | |
-| Tilt servo | 1 | |
-| ESP32 DevKit | 1 | |
-| MPU6050 | 1 | |
-| DRV8833 driver | 1 | |
-| XL4015 buck converter | 1 | |
-| Mini 5V buck converter | 1 | |
-| Battery 2S 2000mAh | 1 | |
-| **Total** | | |
+| N20 100 RPM motor with encoder | 2 | 589*2 |
+| MG90S servo (180 degree) | 1 | 126 |
+| ESP32 DevKit | 1 | 450 |
+| MPU6050 | 1 | 190 |
+| DRV8833 driver | 1 | 80 |
+| XL4015 buck converter | 1 | 110 |
+| Mini 5V buck converter | 1 | 50 |
+| Battery 2S 2000mAh | 1 | 700 |
 
 ---
 
@@ -63,11 +61,10 @@
 
 **Robu**
 - N20 motor with encoder (SKU 476645): https://robu.in/product-category/n20-gear-motor-with-encoder/
-- MG90S (360 degree, out of stock, don't buy): https://robu.in/product/mg90s-9g-servo-metal-gear/
+- MG90S : https://robu.in/product/mg90s-9g-servo-metal-gear/
 - DRV8833: https://robu.in/?p=699498
 - XL4015 buck converter: https://robu.in/product/xl4015-5a-dc-dc-step-down-adjustable-power-supply-buck-module-led-with-heatsink
 - 2S Li-ion pack (SKU 513455): https://robu.in/product-tag/li-ion-2s
-- ESP32, MPU6050, mini buck: no direct link found, search robu.in
 
 **Other shops**
 - MG90S 180 degree (FlyRobo): https://flyrobo.in/mg90s_metal_gear_micro_servo_for_rc_model
@@ -78,15 +75,12 @@
 **Datasheets**
 - MG90S: https://w3.braude.ac.il/wp-content/uploads/2021/03/MG90.pdf
 - DRV8833: https://www.ti.com/product/DRV8833
-- N20 motor: no proper datasheet exists, use the spec table on the product page.
 
 ## CAD files
  
 - N20 motor with encoder - search "N20 motor with magnetic encoder" on https://grabcad.com/library
 - MG90S servo - https://stlfinder.com/model/tower-pro-mg90s-7olBWgcP/2942089
-- ESP32 DevKit - no STEP found
 - MPU6050 (GY-521) - https://www.flux.ai/cherepanyadima/gy-521
 - DRV8833 - https://www.snapeda.com/parts/DRV8833CPWPR/Texas%20Instruments/view-part/ (chip only)
 - XL4015 buck - https://cad.grabcad.com/library/xl4015-5a-dc-dc-cc-cv-buck-converter-1
 - 5V mini buck - https://cad.grabcad.com/library/lm2596-module-for-kicad-1
-- Battery 2S 18650 - no CAD found
