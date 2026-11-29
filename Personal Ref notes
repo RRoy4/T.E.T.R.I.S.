@@ -1,4 +1,4 @@
-Main tasks:
+#Main tasks:
 1. Movement and shape changing
 
 2. Docking and undocking
@@ -13,5 +13,9 @@ Integrated magnetic encoder: Combines magnetic sensing elements, signal processi
 
 
 
-Can a ball screw be used for linearised motion? i.e. convert rotational to linear
-No.of pins required in esp32?
+Can a ball screw be used for linearised motion? i.e. convert rotational to linear - Maybe not due to unreliability
+No.of pins required in esp32? - 38 pins preferred
+
+Decisions:
+* MG996R is chosen over Feetech STS3215 since it is cheaper despite offering lower torque and no feedback in comparison.
+* PETG is a relatively rigid plastic that retains its shape and is suitable for structural components. TPU 95A is a flexible, rubber-like plastic. It can bend, compress and absorb impact. TPU 95A is expensive
