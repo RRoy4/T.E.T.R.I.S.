@@ -4,31 +4,22 @@
 
 - Light, with a built-in encoder for odometry.
 - About 0.4 m/s with an 80 mm wheel, about 0.67 A stall.
-- The 100 RPM version was out of stock on Robu. The 150 RPM version has less torque and is only a backup.
 
 ## 2. Face rotation servo (x1): MG90S metal gear, 180 degree
 
 - The face turns about a vertical axis, so the servo only fights friction and inertia.
 - It must be the 180 degree version, because the 360 degree one can't hold an angle.
-- Robu's MG90S pages were the 360 degree type and out of stock, so the 180 degree one comes from FlyRobo.
-- This is fine only if the face turns alone. If it has to swing docked modules, it needs a stronger servo.
 
-## 3. Microcontroller (x1): ESP32 DevKit, 30 pin
+## 3. Microcontroller (x1): ESP32 DevKit
 
 - Built-in Wi-Fi for module-to-module communication.
-- About 12 GPIO pins needed: 4 encoder, 4 driver, 2 servo PWM, 2 I2C.
-- Put the encoder channels on the input-only pins (34, 35, 36, 39) and power the encoders from 3.3 V.
-- No Robu listing found, so search "ESP32 DevKit" on robu.in.
 
 ## 4. IMU (x1): MPU6050 (GY-521)
 
 - Measures rotation and tilt, used with the encoders for position estimation.
-- I2C, so it uses only two ESP32 pins.
-- No Robu listing found, so search "MPU6050" on robu.in.
 
 ## 5. Motor driver (x1): DRV8833 dual H-bridge
 
-- ESP32 pins can't supply motor current, so a driver is needed.
 - One board runs both wheel motors, one channel each, with speed and direction set by PWM from the ESP32.
 - It handles 1.2 A continuous per channel, well above the N20's 0.67 A stall.
 - It works from 2.7 V to 10.8 V, so it runs directly from the 6 V rail.
@@ -37,7 +28,6 @@
 ## 6. Main voltage regulator (x1): XL4015 5A buck converter
 
 - The battery is 7.4 V but the motors and servos want 6 V, so we step it down.
-- It's rated for 5 A. Our worst case (both motors and both servos stalling) is about 4.5 A, so it just covers it.
 - It's adjustable, so we can set the output to exactly 6 V.
 - **Careful:** it has no reverse polarity protection. Set it to 6 V with a multimeter before connecting any motor or servo.
 
@@ -50,7 +40,7 @@
 
 - 2S gives 7.4 V (8.4 V full), which suits both buck converters.
 - Servo stalls can briefly pull 4 to 5 A. A 1C pack can only deliver about 2 A and may trip its protection board, so get a 2C pack or better.
-- If the pack has no built-in BMS, use our 2S 10 A BMS.
+- If the pack has no built-in BMS, use 2S 10 A BMS.
 
 ## Cost summary (per module)
 
@@ -89,3 +79,14 @@
 - MG90S: https://w3.braude.ac.il/wp-content/uploads/2021/03/MG90.pdf
 - DRV8833: https://www.ti.com/product/DRV8833
 - N20 motor: no proper datasheet exists, use the spec table on the product page.
+
+## CAD files
+ 
+- N20 motor with encoder - search "N20 motor with magnetic encoder" on https://grabcad.com/library
+- MG90S servo - https://stlfinder.com/model/tower-pro-mg90s-7olBWgcP/2942089
+- ESP32 DevKit - no STEP found
+- MPU6050 (GY-521) - https://www.flux.ai/cherepanyadima/gy-521
+- DRV8833 - https://www.snapeda.com/parts/DRV8833CPWPR/Texas%20Instruments/view-part/ (chip only)
+- XL4015 buck - https://cad.grabcad.com/library/xl4015-5a-dc-dc-cc-cv-buck-converter-1
+- 5V mini buck - https://cad.grabcad.com/library/lm2596-module-for-kicad-1
+- Battery 2S 18650 - no CAD found
