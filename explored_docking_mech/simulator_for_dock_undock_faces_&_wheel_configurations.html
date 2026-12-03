@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Swarm Cube Face Designer</title>
+<style>
+:root{--bg:#f3f1ec;--pn:#fffdf8;--tx:#1b1f2a;--mu:#6b7280;--bd:#d9d4c8;--ac:#0f766e;--ok:#15803d;--no:#b91c1c;--wa:#b45309;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1218;--pn:#161c26;--tx:#e6e9ef;--mu:#8b95a7;--bd:#2a3342;--ac:#2dd4bf;--ok:#4ade80;--no:#f87171;--wa:#fbbf24}}
+*{box-sizing:inherit}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 "Space Grotesk","Segoe UI",system-ui,sans-serif}
+#app{display:flex;height:100%}
+#side{width:340px;max-width:44%;overflow-y:auto;background:var(--pn);border-right:1px solid var(--bd);padding:14px}
+#view{flex:1;position:relative;min-width:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+h1{font-size:18px;margin:0 0 2px}h2{font-size:14px;margin:16px 0 6px;padding-top:10px;border-top:1px solid var(--bd)}
+p.s{color:var(--mu);margin:0 0 6px;font-size:12.5px}
+.row{display:flex;align-items:center;gap:6px;margin:4px 0}.row label{width:34px;font-weight:600}
+select,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:5px 8px}
+select{flex:1}button{cursor:pointer}button:hover{border-color:var(--ac)}button:focus-visible,select:focus-visible{outline:2px solid var(--ac)}
+button.p{background:var(--ac);color:var(--bg);border-color:var(--ac);font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+table{width:100%;border-collapse:collapse}td{padding:3px 2px;border-bottom:1px solid var(--bd)}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--no);font-weight:700}.wa{color:var(--wa)}
+#hud{position:absolute;left:10px;bottom:10px;right:10px;font-size:12.5px;background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;pointer-events:none}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 8px}
+@media(max-width:760px){#app{flex-direction:column-reverse}#side{width:100%;max-width:none;height:52%;border-right:0;border-top:1px solid var(--bd)}}
+</style></head><body>
+<div id="app">
+<div id="side">
+<h1>Swarm Cube Face Designer</h1>
+<p class="s">Choose what each of the 6 faces does, then build in 3D and test whether bots can really connect.</p>
+<h2>1. Face design</h2>
+<div id="faces"></div>
+<div class="bar" id="presets"></div>
+<div class="row"><input type="checkbox" id="aa" checked><label for="aa" style="width:auto;font-weight:400">Allow active–active docking</label></div>
+<div class="row"><input type="checkbox" id="st"><label for="st" style="width:auto;font-weight:400">Strict: every touching pair must bond</label></div>
+<div id="spec" class="s"></div>
+<h2>2. Build</h2>
+<p class="s">Click a bot face to choose where to attach. Drag to orbit, scroll to zoom.</p>
+<div class="bar">
+<button class="p" id="add">Add bot</button><button id="nxt">Next orientation</button>
+<button id="rot">Rotate selected</button><button id="del">Remove selected</button><button id="clr">Reset</button></div>
+<div id="info" class="s"></div>
+<h2>3. Analysis</h2>
+<div id="stats"></div>
+<h2>4. Can this design build…</h2>
+<p class="s">Searches all 24 orientations per bot for a valid bonded assembly.</p>
+<table id="shapes"></table>
+</div>
+<div id="view"><canvas id="cv"></canvas>
+<div id="hud"><span class="lg"><i style="background:#22c55e"></i>bond<i style="background:#f59e0b"></i>wheel contact only<i style="background:#ef4444"></i>cannot bond</span></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const D=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+const NM=['+X','−X','+Y','−Y','+Z','−Z'];
+const TY=['None','Wheel','Passive dock (grooves)','Active dock (teeth/latch)','Wheel + Active dock','Wheel + Passive dock'];
+const isW=t=>t==1||t==4||t==5,isA=t=>t==3||t==4,isP=t=>t==2||t==5,isD=t=>isA(t)||isP(t);
+const PRE={'3 wheels · 2 active · 1 passive':[1,1,1,3,3,2],'2 wheels · 2 active · 2 passive':[1,1,3,3,2,2],'Hybrid (wheel + active) all':[4,4,4,4,4,4],'Active & passive pairs':[3,2,3,2,3,2],'2 wheels · 4 hybrid-passive':[1,1,5,5,5,5]};
+let cfg=[1,1,1,3,3,2];
+const ORI=[];
+(function(){for(const p of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])for(let s=0;s<8;s++){const g=[s&1?-1:1,s&2?-1:1,s&4?-1:1],R=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)R[i][p[i]]=g[i];
+const det=R[0][0]*(R[1][1]*R[2][2]-R[1][2]*R[2][1])-R[0][1]*(R[1][0]*R[2][2]-R[1][2]*R[2][0])+R[0][2]*(R[1][0]*R[2][1]-R[1][1]*R[2][0]);if(det==1)ORI.push(R)}})();
+function faceAt(R,d){for(let k=0;k<3;k++){const v=R[0][k]*d[0]+R[1][k]*d[1]+R[2][k]*d[2];if(v)return k*2+(v>0?0:1)}}
+const neg=d=>[-d[0],-d[1],-d[2]];
+function canBond(a,b){const aa=document.getElementById('aa').checked;
+ if(isA(a)&&isP(b))return true;if(isA(b)&&isP(a))return true;return aa&&isA(a)&&isA(b)}
+function info(oa,ob,d){const ta=cfg[faceAt(ORI[oa],d)],tb=cfg[faceAt(ORI[ob],neg(d))];const bond=canBond(ta,tb);return{bond,drive:!bond&&(isW(ta)||isW(tb))}}
+/* ---------- 3D ---------- */
+const cv=document.getElementById('cv'),ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true}),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200);
+scene.add(new THREE.AmbientLight(0xffffff,.65));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(4,8,5);scene.add(dl);
+let th=.8,ph=1.05,rad=7,ctr=new THREE.Vector3();
+function place(){cam.position.set(ctr.x+rad*Math.sin(ph)*Math.sin(th),ctr.y+rad*Math.cos(ph),ctr.z+rad*Math.sin(ph)*Math.cos(th));cam.lookAt(ctr)}
+function size(){const r=cv.parentElement.getBoundingClientRect();ren.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(cv.parentElement);
+const mat=c=>new THREE.MeshLambertMaterial({color:c});
+const PC=[0x4b5260,0x2b2f3a,0x3b82f6,0x22c55e,0x14b8a6,0x6366f1];
+function makeFace(t,i){const g=new THREE.Group(),add=(geo,c,x,y,z)=>{const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);g.add(m)};
+ add(new THREE.BoxGeometry(.86,.86,.05),PC[t],0,0,0);
+ if(isW(t)){const c=new THREE.CylinderGeometry(.3,.3,.12,24);c.rotateX(Math.PI/2);add(c,0xf59e0b,0,0,.05);const h=new THREE.CylinderGeometry(.08,.08,.15,12);h.rotateX(Math.PI/2);add(h,0x222222,0,0,.06)}
+ for(const sx of [-1,1])for(const sy of [-1,1]){if(isA(t))add(new THREE.BoxGeometry(.1,.1,.16),0xdcfce7,sx*.34,sy*.34,.06);if(isP(t))add(new THREE.BoxGeometry(.12,.12,.03),0x0b1020,sx*.34,sy*.34,.03)}
+ const d=new THREE.Vector3(...D[i]);g.position.copy(d).multiplyScalar(.49);g.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),d);return g}
+function makeBot(o){const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.BoxGeometry(.96,.96,.96),mat(0x1d2433)));for(let i=0;i<6;i++)g.add(makeFace(cfg[i],i));
+ const R=ORI[o];g.setRotationFromMatrix(new THREE.Matrix4().set(R[0][0],R[0][1],R[0][2],0,R[1][0],R[1][1],R[1][2],0,R[2][0],R[2][1],R[2][2],0,0,0,0,1));return g}
+/* ---------- state ---------- */
+let bots=new Map(),sel=null,cand=[],ci=0,world=new THREE.Group();scene.add(world);
+const key=c=>c.join(),add3=(c,d)=>[c[0]+d[0],c[1]+d[1],c[2]+d[2]];
+function reset(){bots.clear();bots.set('0,0,0',{c:[0,0,0],o:0});sel={k:'0,0,0',d:D[0]};refresh()}
+function cands(){cand=[];ci=0;if(!sel)return;const b=bots.get(sel.k);if(!b)return;const nc=add3(b.c,sel.d);if(bots.has(key(nc)))return;
+ for(let o=0;o<24;o++){let n=0,s=false;for(const d of D){const nb=bots.get(key(add3(nc,d)));if(!nb)continue;if(info(o,nb.o,d).bond){n++;if(key(add3(nc,d))==sel.k)s=true}}cand.push({o,n,s,nc})}
+ cand.sort((a,b)=>(b.s-a.s)||(b.n-a.n)||(a.o-b.o))}
+function refresh(){scene.remove(world);world=new THREE.Group();scene.add(world);cands();
+ const seen=new Set(),par={};const f=x=>par[x]==x?x:(par[x]=f(par[x]));
+ for(const[k,b]of bots){par[k]=k;const m=makeBot(b.o);m.position.set(...b.c);m.traverse(x=>x.userData.k=k);world.add(m)}
+ let bonds=0,drives=0,bad=0;
+ for(const[k,b]of bots)for(const d of [D[0],D[2],D[4]]){const k2=key(add3(b.c,d)),n=bots.get(k2);if(!n)continue;const r=info(b.o,n.o,d);
+  const s=new THREE.Mesh(new THREE.SphereGeometry(.13,12,12),mat(r.bond?0x22c55e:r.drive?0xf59e0b:0xef4444));s.position.set(b.c[0]+d[0]/2,b.c[1]+d[1]/2,b.c[2]+d[2]/2);world.add(s);
+  if(r.bond){bonds++;par[f(k)]=f(k2)}else if(r.drive)drives++;else bad++}
+ const comps=new Set([...bots.keys()].map(f)).size;
+ if(sel&&bots.has(sel.k)){const b=bots.get(sel.k),h=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),new THREE.MeshBasicMaterial({color:0xfacc15,transparent:true,opacity:.55,side:2}));
+  h.position.set(...b.c).addScaledVector(new THREE.Vector3(...sel.d),.53);h.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...sel.d));world.add(h);
+  if(cand.length){const g=makeBot(cand[ci].o);g.position.set(...cand[ci].nc);g.traverse(x=>{if(x.material){x.material.transparent=true;x.material.opacity=.4}});world.add(g)}}
+ const c=new THREE.Vector3();for(const b of bots.values())c.add(new THREE.Vector3(...b.c));ctr.copy(c.divideScalar(Math.max(1,bots.size)));place();
+ const wc=cfg.filter(isW).length,ac=cfg.filter(isA).length,pc=cfg.filter(isP).length;
+ document.getElementById('stats').innerHTML=`Bots: <b>${bots.size}</b> · Groups: <b>${comps}</b> ${comps>1?'<span class="no">(disconnected)</span>':'<span class="ok">(one rigid body)</span>'}<br>Bonds <span class="ok">${bonds}</span> · wheel-only contacts <span class="wa">${drives}</span> · dead contacts <span class="no">${bad}</span>`;
+ const v=[];v.push(wc>=2?'<span class="ok">Can drive</span> (≥2 wheel faces)':'<span class="no">Cannot drive alone</span> (needs ≥2 wheel faces)');
+ v.push(ac>0?'<span class="ok">Can initiate docking</span>':'<span class="no">No active face: nothing can bond</span>');
+ v.push(pc+ac>=2?'Dockable faces: '+(pc+ac):'<span class="no">Only '+(pc+ac)+' dockable face: chains are impossible</span>');
+ if(wc==6)v.push('<span class="no">All faces wheels: no docking</span>');
+ document.getElementById('spec').innerHTML=`Wheels ${wc} · Active ${ac} · Passive ${pc} · Wheel+dock hybrids ${cfg.filter(t=>isW(t)&&isD(t)).length}<br>`+v.join('<br>');
+ const inf=document.getElementById('info');
+ if(!sel)inf.textContent='Select a face on a bot.';else if(!cand.length)inf.textContent='That neighbour cell is already occupied. Pick another face.';
+ else{const c=cand[ci];inf.innerHTML=c.s?`Orientation ${ci+1}/24 gives <span class="ok">${c.n} bond(s)</span> at this cell.`:`<span class="no">No bond to the selected bot with this orientation</span>${cand[0].s?'':' — no orientation works on this face. Try another face or change the design.'}`}}
+/* ---------- picking ---------- */
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let dn=null,drag=false;
+cv.addEventListener('pointerdown',e=>{dn={x:e.clientX,y:e.clientY};drag=false;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-dn.x,dy=e.clientY-dn.y;if(Math.abs(dx)+Math.abs(dy)>4)drag=true;if(drag){th-=dx*.01;ph=Math.min(3,Math.max(.1,ph-dy*.01));dn={x:e.clientX,y:e.clientY};place()}});
+cv.addEventListener('pointerup',e=>{if(dn&&!drag){const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);
+ const h=ray.intersectObjects(world.children,true).find(x=>x.object.userData.k&&bots.has(x.object.userData.k));
+ if(h){const b=bots.get(h.object.userData.k),p=h.point.clone().sub(new THREE.Vector3(...b.c)),a=[Math.abs(p.x),Math.abs(p.y),Math.abs(p.z)],m=a.indexOf(Math.max(...a)),d=[0,0,0];d[m]=Math.sign(p.getComponent(m));sel={k:h.object.userData.k,d};refresh()}}dn=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();rad=Math.min(40,Math.max(2.5,rad*(1+e.deltaY*.001)));place()},{passive:false});
+/* ---------- actions ---------- */
+add.onclick=()=>{if(!cand.length)return;const c=cand[ci];bots.set(key(c.nc),{c:c.nc,o:c.o});sel={k:key(c.nc),d:sel.d};refresh();shapesUI()};
+nxt.onclick=()=>{if(cand.length){ci=(ci+1)%cand.length;refresh()}};
+rot.onclick=()=>{const b=sel&&bots.get(sel.k);if(b){b.o=(b.o+1)%24;refresh()}};
+del.onclick=()=>{if(sel&&bots.size>1){bots.delete(sel.k);const f=bots.keys().next().value;sel={k:f,d:D[0]};refresh()}};
+clr.onclick=reset;
+/* ---------- shape search ---------- */
+const SH={'Line of 3':[[0,0,0],[1,0,0],[2,0,0]],'L-tromino':[[0,0,0],[1,0,0],[1,1,0]],'2×2 square':[[0,0,0],[1,0,0],[0,1,0],[1,1,0]],'T-tetromino':[[0,0,0],[1,0,0],[2,0,0],[1,1,0]],'Vertical tower of 4':[[0,0,0],[0,1,0],[0,2,0],[0,3,0]],'Corner (3D L)':[[0,0,0],[1,0,0],[0,1,0],[0,0,1]],'3D cross (7)':[[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],'2×2×2 cube':[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]]};
+function solve(cells,strict){const idx=new Map(cells.map((c,i)=>[key(c),i])),order=[0],seen=new Set([0]);
+ for(let q=0;q<order.length;q++)for(const d of D){const j=idx.get(key(add3(cells[order[q]],d)));if(j!==undefined&&!seen.has(j)){seen.add(j);order.push(j)}}
+ const as=Array(cells.length).fill(-1);let n=0;
+ const rec=i=>{if(i==order.length)return true;if(++n>200000)return false;const ci=order[i];
+  for(let o=0;o<(i?24:1);o++){let bd=0,ok=true;for(const d of D){const j=idx.get(key(add3(cells[ci],d)));if(j===undefined||as[j]<0)continue;if(info(o,as[j],d).bond)bd++;else if(strict){ok=false;break}}
+   if(!ok||(i&&!bd))continue;as[ci]=o;if(rec(i+1))return true;as[ci]=-1}return false};
+ return rec(0)?as:null}
+function shapesUI(){const t=document.getElementById('shapes');t.innerHTML='';const strict=document.getElementById('st').checked;
+ for(const[nm,cells]of Object.entries(SH)){const as=solve(cells,strict),tr=document.createElement('tr');
+  tr.innerHTML=`<td>${nm}</td><td class="${as?'ok':'no'}">${as?'✓ yes':'✗ no'}</td><td></td>`;
+  if(as){const b=document.createElement('button');b.textContent='Build it';b.onclick=()=>{bots.clear();cells.forEach((c,i)=>bots.set(key(c),{c,o:as[i]}));sel={k:key(cells[0]),d:D[0]};refresh()};tr.lastChild.appendChild(b)}t.appendChild(tr)}}
+/* ---------- face UI ---------- */
+function faceUI(){const f=document.getElementById('faces');f.innerHTML='';
+ NM.forEach((n,i)=>{const r=document.createElement('div');r.className='row';r.innerHTML=`<label>${n}</label>`;const s=document.createElement('select');TY.forEach((t,j)=>s.add(new Option(t,j)));s.value=cfg[i];s.onchange=()=>{cfg[i]=+s.value;refresh();shapesUI()};r.appendChild(s);f.appendChild(r)});
+ const p=document.getElementById('presets');p.innerHTML='';for(const[n,v]of Object.entries(PRE)){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{cfg=v.slice();faceUI();refresh();shapesUI()};p.appendChild(b)}}
+aa.onchange=st.onchange=()=>{refresh();shapesUI()};
+faceUI();reset();shapesUI();size();
+(function loop(){requestAnimationFrame(loop);ren.render(scene,cam)})();
+</script></body></html>
