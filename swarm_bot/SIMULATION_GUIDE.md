@@ -3,9 +3,6 @@
 ROS 2 Jazzy + Gazebo Harmonic simulation of a small cube robot (differential drive, rotating front wheel,
 tilting body) with a simple docking system. Built as the starting point for a swarm simulation.
 
-> **Status:** written without being able to run Gazebo in the authoring environment. Values marked
-> *assumed* are guesses and the tilt and docking behaviour needs checking in your own runs.
-
 ---
 
 ## 1. The robot
@@ -68,20 +65,6 @@ Requirements: ROS 2 **Jazzy** with Gazebo **Harmonic** (Ubuntu 24.04, or a Jazzy
 sudo apt install ros-jazzy-ros-gz ros-jazzy-xacro ros-jazzy-teleop-twist-keyboard
 ```
 
-Put the package in a workspace and build:
-
-```bash
-mkdir -p ~/ws/src && cd ~/ws/src
-git clone -b <branch> <repo-url> swarm_bot
-cd ~/ws
-chmod +x src/swarm_bot/scripts/*.py        # needed if files came from a web upload / Windows
-colcon build --symlink-install
-source install/setup.bash
-```
-
-With `--symlink-install`, edits to the launch, xacro and Python files take effect without rebuilding.
-Rebuild only after changing `CMakeLists.txt` or adding new files.
-
 ---
 
 ## 4. Running it
@@ -129,16 +112,6 @@ If a leftover simulation is still running: `pkill -f "gz sim"; pkill -f ros_gz; 
 
 Defaults at scale 1.0: 0.3 m/s, 1.0 rad/s, front wheel 5 rad/s.
 
-### Suggested first test
-
-1. Launch. `bot1` is at the origin, `bot2` is 60 cm ahead facing the same way.
-2. Press `i`, `k`, `o` – the cube rocks about the wheel shaft and the wheels stay on the ground.
-3. Drive bot1 forward until its front wheel touches bot2's back (about 48.5 cm of travel) and stop.
-4. Press `t`. You should see `DOCKED to bot2`.
-5. Press `w` / `s` – both robots drive together. Press `a` / `d` – nothing happens (see section 7).
-6. Press `i` – bot1's tilt lifts bot2 with it.
-7. Press `q` / `e` – the front wheel spins and rotates bot2 with it.
-8. Press `y` to release.
 
 ---
 
@@ -288,12 +261,8 @@ Dock manager parameters can be set in the launch file's `dock_manager` node
 
 ## 10. Known limitations and unverified assumptions
 
-- **Not yet tested in Gazebo by the author.** Tilt servo gains (`tilt_kp`, `tilt_kd`, `tilt_max_torque`) are
-  guesses. Lifting a docked bot needs roughly 1.4 N·m; the torque limit is 6 N·m.
 - **Ground-truth pose:** docking assumes `/botN/ground_truth` reports world-frame poses. Check with
   `ros2 topic echo /bot2/ground_truth --once --field pose.pose.position` (x should be ≈ 0.6 at start).
-- **Front wheel vs. docked bot:** spinning the front wheel rolls the docked bot about the x axis. While that bot's
-  wheels are on the ground, they collide with the floor, so expect jitter or lifting unless the bot is raised.
 - **One docking direction** only (see section 6). A real swarm needs joints created on demand (for example a
   custom Gazebo plugin) rather than one pre-declared plugin per pair.
 - **Docking uses the back face only**, with a frozen relative pose (no snap-to-fit).
