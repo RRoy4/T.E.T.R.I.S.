@@ -1,0 +1,158 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="swarm_bot">
+
+  <xacro:arg name="name" default="bot1"/>
+
+  <!-- ========================== DIMENSIONS (metres, kg) ========================== -->
+  <xacro:property name="body"          value="0.10"/>   <!-- cube edge: 10 cm -->
+  <xacro:property name="gap"           value="0.005"/>  <!-- wall-to-wheel gap: 5 mm -->
+  <xacro:property name="wheel_radius"  value="0.06"/>   <!-- side wheels: 6 cm -->
+  <xacro:property name="wheel_width"   value="0.01"/>   <!-- ASSUMED 1 cm -->
+  <xacro:property name="front_radius"  value="0.05"/>   <!-- front wheel: 5 cm -->
+  <xacro:property name="front_width"   value="0.01"/>   <!-- ASSUMED 1 cm -->
+  <xacro:property name="shaft_radius"  value="0.004"/>  <!-- ASSUMED -->
+  <xacro:property name="body_mass"     value="1.0"/>    <!-- ASSUMED -->
+  <xacro:property name="wheel_mass"    value="0.1"/>    <!-- ASSUMED -->
+  <xacro:property name="front_mass"    value="0.05"/>   <!-- ASSUMED -->
+  <!-- Two small ball supports under the cube (cube would otherwise tip about the axle) -->
+  <xacro:property name="use_casters"   value="true"/>
+  <xacro:property name="caster_radius" value="0.01"/>
+  <xacro:property name="caster_x"      value="0.04"/>
+  <!-- ============================================================================= -->
+
+  <xacro:property name="PI" value="3.14159265359"/>
+  <xacro:property name="side_y" value="${body/2 + gap + wheel_width/2}"/>
+
+  <material name="blue"><color rgba="0.2 0.4 0.8 1"/></material>
+  <material name="black"><color rgba="0.1 0.1 0.1 1"/></material>
+  <material name="white"><color rgba="0.95 0.95 0.95 1"/></material>
+  <material name="steel"><color rgba="0.7 0.7 0.7 1"/></material>
+
+  <!-- base_link = centre of the cube (also the centre of the drive axle) -->
+  <link name="base_link">
+    <visual>
+      <geometry><box size="${body} ${body} ${body}"/></geometry>
+      <material name="blue"/>
+    </visual>
+    <collision>
+      <geometry><box size="${body} ${body} ${body}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="${body_mass}"/>
+      <inertia ixx="${body_mass/6*body*body}" ixy="0" ixz="0"
+               iyy="${body_mass/6*body*body}" iyz="0"
+               izz="${body_mass/6*body*body}"/>
+    </inertial>
+  </link>
+
+  <!-- Wheel on a shaft. rpy rotates the cylinder so its axis lies along the shaft.
+       shaft_xyz = shaft centre in the wheel frame (points toward the wall). -->
+  <xacro:macro name="wheel" params="name xyz radius width mass rpy axis shaft_xyz">
+    <link name="${name}">
+      <visual>
+        <origin rpy="${rpy}"/>
+        <geometry><cylinder radius="${radius}" length="${width}"/></geometry>
+        <material name="black"/>
+      </visual>
+      <!-- white bar so the rotation is visible -->
+      <visual>
+        <origin rpy="${rpy}"/>
+        <geometry><box size="${radius*1.6} ${radius*0.2} ${width*1.1}"/></geometry>
+        <material name="white"/>
+      </visual>
+      <!-- shaft from the wall through the wheel hub (visual only) -->
+      <visual>
+        <origin xyz="${shaft_xyz}" rpy="${rpy}"/>
+        <geometry><cylinder radius="${shaft_radius}" length="${gap + width}"/></geometry>
+        <material name="steel"/>
+      </visual>
+      <collision>
+        <origin rpy="${rpy}"/>
+        <geometry><cylinder radius="${radius}" length="${width}"/></geometry>
+      </collision>
+      <inertial>
+        <origin rpy="${rpy}"/>
+        <mass value="${mass}"/>
+        <inertia ixx="${mass/12*(3*radius*radius+width*width)}" ixy="0" ixz="0"
+                 iyy="${mass/12*(3*radius*radius+width*width)}" iyz="0"
+                 izz="${mass*radius*radius/2}"/>
+      </inertial>
+    </link>
+    <joint name="${name}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}"/>
+      <origin xyz="${xyz}"/>
+      <axis xyz="${axis}"/>
+      <dynamics damping="0.001" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Left / right drive wheels: axis along y, 6 cm radius -->
+  <xacro:wheel name="left_wheel"  xyz="0 ${side_y} 0"  radius="${wheel_radius}" width="${wheel_width}"
+               mass="${wheel_mass}" rpy="${PI/2} 0 0" axis="0 1 0" shaft_xyz="0 ${-gap/2} 0"/>
+  <xacro:wheel name="right_wheel" xyz="0 ${-side_y} 0" radius="${wheel_radius}" width="${wheel_width}"
+               mass="${wheel_mass}" rpy="${PI/2} 0 0" axis="0 1 0" shaft_xyz="0 ${gap/2} 0"/>
+
+  <!-- Front wheel: axis along x (a disc on the front face), 5 cm radius -->
+  <xacro:wheel name="front_wheel" xyz="${body/2 + gap + front_width/2} 0 0" radius="${front_radius}"
+               width="${front_width}" mass="${front_mass}" rpy="0 ${PI/2} 0" axis="1 0 0"
+               shaft_xyz="${-gap/2} 0 0"/>
+
+  <!-- Support balls (frictionless) -->
+  <xacro:macro name="caster" params="name x">
+    <link name="${name}">
+      <visual>
+        <geometry><sphere radius="${caster_radius}"/></geometry>
+        <material name="steel"/>
+      </visual>
+      <collision>
+        <geometry><sphere radius="${caster_radius}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="0.01"/>
+        <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+      </inertial>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}"/>
+      <origin xyz="${x} 0 ${-wheel_radius + caster_radius}"/>
+    </joint>
+    <gazebo reference="${name}">
+      <mu1>0.0</mu1>
+      <mu2>0.0</mu2>
+    </gazebo>
+  </xacro:macro>
+  <xacro:if value="${use_casters}">
+    <xacro:caster name="front_caster" x="${caster_x}"/>
+    <xacro:caster name="rear_caster"  x="${-caster_x}"/>
+  </xacro:if>
+
+  <!-- Gazebo plugins (all topics prefixed with the robot name) -->
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>${2*side_y}</wheel_separation>
+      <wheel_radius>${wheel_radius}</wheel_radius>
+      <topic>/$(arg name)/cmd_vel</topic>
+      <odom_topic>/$(arg name)/odom</odom_topic>
+      <tf_topic>/$(arg name)/tf</tf_topic>
+      <frame_id>$(arg name)/odom</frame_id>
+      <child_frame_id>$(arg name)/base_link</child_frame_id>
+      <odom_publisher_frequency>30</odom_publisher_frequency>
+      <max_linear_acceleration>1.0</max_linear_acceleration>
+      <max_angular_acceleration>3.0</max_angular_acceleration>
+    </plugin>
+
+    <!-- Front wheel: velocity command in rad/s -->
+    <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController">
+      <joint_name>front_wheel_joint</joint_name>
+      <topic>/$(arg name)/front_wheel_cmd</topic>
+    </plugin>
+
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/$(arg name)/joint_states</topic>
+    </plugin>
+  </gazebo>
+</robot>

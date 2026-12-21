@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.8)
+project(swarm_bot)
+find_package(ament_cmake REQUIRED)
+install(DIRECTORY urdf launch worlds DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/teleop_swarm.py DESTINATION lib/${PROJECT_NAME})
+ament_package()
