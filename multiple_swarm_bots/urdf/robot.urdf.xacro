@@ -1,0 +1,339 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="swarm_bot">
+
+  <xacro:arg name="name" default="bot1"/>
+
+  <!-- ========================== DIMENSIONS (metres, kg) ========================== -->
+  <xacro:property name="body"          value="0.10"/>   <!-- cube edge: 10 cm -->
+  <xacro:property name="gap"           value="0.005"/>  <!-- wall-to-wheel gap: 5 mm -->
+  <xacro:property name="wheel_radius"  value="0.06"/>   <!-- side wheels: 6 cm -->
+  <xacro:property name="wheel_width"   value="0.01"/>   <!-- ASSUMED 1 cm -->
+  <xacro:property name="front_radius"  value="0.045"/>  <!-- front wheel: 9 cm across -->
+  <!-- Front wheel thickness: the latch is 22.3 mm deep. It must also stay above 15 mm, or the side
+       wheels of two robots (6 cm radius) touch before the docking faces meet. -->
+  <xacro:property name="front_width"   value="0.023"/>
+  <xacro:property name="shaft_radius"  value="0.004"/>  <!-- ASSUMED -->
+  <xacro:property name="body_mass"     value="1.0"/>    <!-- ASSUMED -->
+  <xacro:property name="axle_mass"     value="0.2"/>    <!-- ASSUMED: shaft assembly -->
+  <xacro:property name="wheel_mass"    value="0.1"/>    <!-- ASSUMED -->
+  <xacro:property name="front_mass"    value="0.05"/>   <!-- ASSUMED -->
+  <!-- Tilt: the cube rocks about the axle. The cube's corners touch the ground near 0.23 rad. -->
+  <xacro:property name="tilt_limit"    value="0.25"/>   <!-- rad -->
+  <xacro:property name="tilt_speed"    value="0.5"/>    <!-- rad/s -->
+  <xacro:property name="tilt_torque"   value="5.0"/>    <!-- N m, ASSUMED -->
+  <xacro:property name="front_torque"  value="3.0"/>    <!-- N m, ASSUMED -->
+  <!-- Latch, from mechanism_designer_v2.m: one motor turns a crank, four rods push four sliders, and
+       each slider swings a hooked horn through a window into the back of the next robot.
+       src/SwarmDock.cc holds the linkage maths and uses the same numbers. -->
+  <xacro:property name="crank"         value="0.011"/>
+  <xacro:property name="rod"           value="0.022"/>
+  <xacro:property name="horn_open"     value="${60*3.14159265359/180}"/>  <!-- tilted outward -->
+  <xacro:property name="horn_lock"     value="${25*3.14159265359/180}"/>  <!-- clamped inward -->
+  <xacro:property name="pin_depth"     value="${0.02077 - 0.008}"/>       <!-- slider pin below the wheel face -->
+  <xacro:property name="slider_in"     value="${sqrt(rod*rod - crank*crank)}"/>
+  <xacro:property name="slider_travel" value="${rod + crank - slider_in}"/>
+  <xacro:property name="window_in"     value="0.0245"/>
+  <xacro:property name="window_out"    value="0.0377"/>
+  <xacro:property name="window_width"  value="0.008"/>  <!-- ASSUMED: not in the design file -->
+  <xacro:property name="latch_speed"   value="1.5"/>    <!-- rad/s, latch motor, ASSUMED -->
+  <xacro:property name="latch_damping" value="10"/>     <!-- keeps sliders and horns where the plugin puts them -->
+  <xacro:property name="latch_torque"  value="0.3"/>    <!-- N m, ASSUMED -->
+  <!-- Two small ball supports that keep the axle assembly level -->
+  <xacro:property name="use_casters"   value="true"/>
+  <xacro:property name="caster_radius" value="0.01"/>
+  <!-- Keep this small but above 0: if the balls touched the floor with the wheels, they could carry the
+       weight of a docked chain and its wheels would spin without grip. A larger gap lets each robot
+       rock, and a chain docked while rocked ends up bent. -->
+  <xacro:property name="caster_clearance" value="0.0001"/>
+  <xacro:property name="caster_x"      value="0.04"/>
+  <!-- ============================================================================= -->
+
+  <xacro:property name="PI" value="3.14159265359"/>
+  <xacro:property name="side_y" value="${body/2 + gap + wheel_width/2}"/>
+
+  <material name="blue"><color rgba="0.2 0.4 0.8 1"/></material>
+  <material name="black"><color rgba="0.1 0.1 0.1 1"/></material>
+  <material name="white"><color rgba="0.95 0.95 0.95 1"/></material>
+  <material name="orange"><color rgba="1.0 0.5 0.0 1"/></material>
+  <material name="steel"><color rgba="0.7 0.7 0.7 1"/></material>
+
+  <!-- Four latch windows, drawn as flat rectangles on a face at height x -->
+  <xacro:macro name="window" params="x angle color">
+    <visual>
+      <origin xyz="${x} ${(window_in + window_out)/2*cos(angle)} ${(window_in + window_out)/2*sin(angle)}"
+              rpy="${angle} 0 0"/>
+      <geometry><box size="0.0012 ${window_out - window_in} ${window_width}"/></geometry>
+      <material name="${color}"/>
+    </visual>
+  </xacro:macro>
+  <xacro:macro name="windows" params="x color">
+    <xacro:window x="${x}" color="${color}" angle="0"/>
+    <xacro:window x="${x}" color="${color}" angle="${PI/2}"/>
+    <xacro:window x="${x}" color="${color}" angle="${PI}"/>
+    <xacro:window x="${x}" color="${color}" angle="${-PI/2}"/>
+  </xacro:macro>
+
+  <!-- base_link = centre of the cube (also the centre of the drive axle). It must stay the ROOT
+       link: docking welds this link, and Gazebo then moves the whole robot with it. -->
+  <link name="base_link">
+    <visual>
+      <geometry><box size="${body} ${body} ${body}"/></geometry>
+      <material name="blue"/>
+    </visual>
+    <!-- Windows in the back face that the horns of another robot reach into -->
+    <xacro:windows x="${-body/2}" color="black"/>
+    <collision>
+      <geometry><box size="${body} ${body} ${body}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="${body_mass}"/>
+      <inertia ixx="${body_mass/6*body*body}" ixy="0" ixz="0"
+               iyy="${body_mass/6*body*body}" iyz="0"
+               izz="${body_mass/6*body*body}"/>
+    </inertial>
+  </link>
+
+  <!-- drive_base = the axle assembly. It stays level on the ground while the cube tilts. -->
+  <link name="drive_base">
+    <visual>
+      <origin rpy="${PI/2} 0 0"/>
+      <geometry><cylinder radius="${shaft_radius}" length="${body + 2*gap}"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <inertial>
+      <mass value="${axle_mass}"/>
+      <inertia ixx="${axle_mass/6*body*body}" ixy="0" ixz="0"
+               iyy="${axle_mass/6*body*body}" iyz="0"
+               izz="${axle_mass/6*body*body}"/>
+    </inertial>
+  </link>
+  <!-- Positive angle = cube nose up: the axle assembly (child) turns nose down relative to it. -->
+  <joint name="tilt_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="drive_base"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="${-tilt_limit}" upper="${tilt_limit}" effort="${tilt_torque}" velocity="${tilt_speed}"/>
+    <dynamics damping="0.001" friction="0.0"/>
+  </joint>
+
+  <!-- Inertia for the tiny latch parts, rounded up so the physics stays steady -->
+  <xacro:macro name="small_inertia" params="mass">
+    <inertial>
+      <mass value="${mass}"/>
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- Wheel on a shaft. rpy rotates the cylinder so its axis lies along the shaft.
+       shaft_xyz = shaft centre in the wheel frame (points toward the wall). -->
+  <xacro:macro name="wheel" params="name parent xyz radius width mass rpy axis shaft_xyz torque">
+    <link name="${name}">
+      <visual>
+        <origin rpy="${rpy}"/>
+        <geometry><cylinder radius="${radius}" length="${width}"/></geometry>
+        <material name="black"/>
+      </visual>
+      <!-- white bar so the rotation is visible -->
+      <xacro:unless value="${name == 'front_wheel'}">
+        <visual>
+          <origin rpy="${rpy}"/>
+          <geometry><box size="${radius*1.6} ${radius*0.2} ${width*1.1}"/></geometry>
+          <material name="white"/>
+        </visual>
+      </xacro:unless>
+      <!-- shaft from the wall through the wheel hub (visual only) -->
+      <visual>
+        <origin xyz="${shaft_xyz}" rpy="${rpy}"/>
+        <geometry><cylinder radius="${shaft_radius}" length="${gap + width}"/></geometry>
+        <material name="steel"/>
+      </visual>
+      <xacro:if value="${name == 'front_wheel'}">
+        <xacro:windows x="${width/2}" color="steel"/>
+        <visual>  <!-- a mark near the rim instead of the bar, which would cover the windows -->
+          <origin xyz="0 ${radius*0.65} ${radius*0.65}" rpy="${PI/4} 0 0"/>
+          <geometry><box size="${width + 0.001} 0.005 0.012"/></geometry>
+          <material name="white"/>
+        </visual>
+      </xacro:if>
+      <collision>
+        <origin rpy="${rpy}"/>
+        <geometry><cylinder radius="${radius}" length="${width}"/></geometry>
+      </collision>
+      <inertial>
+        <origin rpy="${rpy}"/>
+        <mass value="${mass}"/>
+        <inertia ixx="${mass/12*(3*radius*radius+width*width)}" ixy="0" ixz="0"
+                 iyy="${mass/12*(3*radius*radius+width*width)}" iyz="0"
+                 izz="${mass*radius*radius/2}"/>
+      </inertial>
+    </link>
+    <joint name="${name}_joint" type="continuous">
+      <parent link="${parent}"/>
+      <child link="${name}"/>
+      <origin xyz="${xyz}"/>
+      <axis xyz="${axis}"/>
+      <limit effort="${torque}" velocity="100"/>
+      <dynamics damping="0.001" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Left / right drive wheels: axis along y, 6 cm radius -->
+  <xacro:wheel name="left_wheel"  parent="drive_base" torque="5.0" xyz="0 ${side_y} 0"  radius="${wheel_radius}" width="${wheel_width}"
+               mass="${wheel_mass}" rpy="${PI/2} 0 0" axis="0 1 0" shaft_xyz="0 ${-gap/2} 0"/>
+  <xacro:wheel name="right_wheel" parent="drive_base" torque="5.0" xyz="0 ${-side_y} 0" radius="${wheel_radius}" width="${wheel_width}"
+               mass="${wheel_mass}" rpy="${PI/2} 0 0" axis="0 1 0" shaft_xyz="0 ${gap/2} 0"/>
+
+  <!-- Front wheel: axis along x (a disc on the front face), 5 cm radius -->
+  <xacro:wheel name="front_wheel" parent="base_link" torque="${front_torque}" xyz="${body/2 + gap + front_width/2} 0 0" radius="${front_radius}"
+               width="${front_width}" mass="${front_mass}" rpy="0 ${PI/2} 0" axis="1 0 0"
+               shaft_xyz="${-gap/2} 0 0"/>
+
+  <!-- Latch motor (crank): the orange disc in the middle of the front wheel.
+       0 = open, 90 deg = locked. The design file counts the crank angle the other way round. -->
+  <link name="latch_motor">
+    <visual>
+      <origin rpy="0 ${PI/2} 0"/>
+      <geometry><cylinder radius="${crank}" length="${front_width + 0.0016}"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0.005 0"/>
+      <geometry><box size="${front_width + 0.002} 0.008 0.002"/></geometry>
+      <material name="black"/>
+    </visual>
+    <xacro:small_inertia mass="0.01"/>
+  </link>
+  <joint name="latch_motor_joint" type="revolute">
+    <parent link="front_wheel"/>
+    <child link="latch_motor"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="0" upper="${PI/2 + 0.02}" effort="${latch_torque}" velocity="${latch_speed}"/>
+  </joint>
+
+  <!-- One slider and its horn. Both joints are 0 when the latch is open.
+       They have no collision shapes: once locked, the SwarmDock plugin holds the robots together. -->
+  <xacro:macro name="latch_arm" params="number angle">
+    <link name="slider_${number}">
+      <xacro:small_inertia mass="0.002"/>
+    </link>
+    <joint name="slider_${number}_joint" type="prismatic">
+      <parent link="front_wheel"/>
+      <child link="slider_${number}"/>
+      <origin xyz="${front_width/2 - pin_depth} ${slider_in*cos(angle)} ${slider_in*sin(angle)}"
+              rpy="${angle} 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-0.0005" upper="${slider_travel + 0.0005}" effort="20" velocity="0.2"/>
+      <dynamics damping="${latch_damping}" friction="0.0"/>
+    </joint>
+    <link name="horn_${number}">
+      <visual>
+        <geometry>
+          <mesh filename="package://swarm_bot/meshes/horn.stl" scale="0.001 0.001 0.001"/>
+        </geometry>
+        <material name="orange"/>
+      </visual>
+      <xacro:small_inertia mass="0.002"/>
+    </link>
+    <joint name="horn_${number}_joint" type="revolute">
+      <parent link="slider_${number}"/>
+      <child link="horn_${number}"/>
+      <origin rpy="0 0 ${horn_open}"/>
+      <axis xyz="0 0 -1"/>
+      <limit lower="-0.02" upper="${horn_open + horn_lock + 0.02}" effort="${latch_torque}" velocity="20"/>
+      <dynamics damping="${latch_damping}" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:latch_arm number="1" angle="0"/>
+  <xacro:latch_arm number="2" angle="${PI/2}"/>
+  <xacro:latch_arm number="3" angle="${PI}"/>
+  <xacro:latch_arm number="4" angle="${-PI/2}"/>
+
+  <!-- Support balls (low friction) -->
+  <xacro:macro name="caster" params="name x">
+    <link name="${name}">
+      <visual>
+        <geometry><sphere radius="${caster_radius}"/></geometry>
+        <material name="steel"/>
+      </visual>
+      <collision>
+        <geometry><sphere radius="${caster_radius}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="0.01"/>
+        <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+      </inertial>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="drive_base"/>
+      <child link="${name}"/>
+      <origin xyz="${x} 0 ${-wheel_radius + caster_radius + caster_clearance}"/>
+    </joint>
+    <gazebo reference="${name}">
+      <mu1>0.1</mu1>
+      <mu2>0.1</mu2>
+    </gazebo>
+  </xacro:macro>
+  <xacro:if value="${use_casters}">
+    <xacro:caster name="front_caster" x="${caster_x}"/>
+    <xacro:caster name="rear_caster"  x="${-caster_x}"/>
+  </xacro:if>
+
+  <!-- Gazebo plugins (all topics prefixed with the robot name) -->
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>${2*side_y}</wheel_separation>
+      <wheel_radius>${wheel_radius}</wheel_radius>
+      <topic>/$(arg name)/drive_cmd</topic>
+      <odom_topic>/$(arg name)/odom</odom_topic>
+      <tf_topic>/$(arg name)/tf</tf_topic>
+      <frame_id>$(arg name)/odom</frame_id>
+      <child_frame_id>$(arg name)/base_link</child_frame_id>
+      <odom_publisher_frequency>30</odom_publisher_frequency>
+      <max_linear_acceleration>1.0</max_linear_acceleration>
+      <max_angular_acceleration>3.0</max_angular_acceleration>
+    </plugin>
+
+    <!-- Front wheel: velocity command in rad/s -->
+    <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController">
+      <joint_name>front_wheel_joint</joint_name>
+      <topic>/$(arg name)/front_wheel_target</topic>
+    </plugin>
+
+    <!-- Body tilt: target angle in rad, held by a speed-limited servo -->
+    <plugin filename="gz-sim-joint-position-controller-system"
+            name="gz::sim::systems::JointPositionController">
+      <joint_name>tilt_joint</joint_name>
+      <topic>/$(arg name)/tilt_target</topic>
+      <use_velocity_commands>true</use_velocity_commands>
+      <cmd_max>${tilt_speed}</cmd_max>
+    </plugin>
+
+    <!-- Latch motor: target angle in rad, 0 = open, pi/2 = locked -->
+    <plugin filename="gz-sim-joint-position-controller-system"
+            name="gz::sim::systems::JointPositionController">
+      <joint_name>latch_motor_joint</joint_name>
+      <topic>/$(arg name)/latch_target</topic>
+      <use_velocity_commands>true</use_velocity_commands>
+      <cmd_max>${latch_speed}</cmd_max>
+    </plugin>
+
+    <!-- True pose in the world, used for docking -->
+    <plugin filename="gz-sim-odometry-publisher-system"
+            name="gz::sim::systems::OdometryPublisher">
+      <odom_topic>/$(arg name)/ground_truth</odom_topic>
+      <odom_covariance_topic>/$(arg name)/ground_truth_cov</odom_covariance_topic>
+      <tf_topic>/$(arg name)/ground_truth_tf</tf_topic>
+      <odom_frame>world</odom_frame>
+      <robot_base_frame>$(arg name)/base_link</robot_base_frame>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <dimensions>3</dimensions>
+    </plugin>
+
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/$(arg name)/joint_states</topic>
+      <update_rate>30</update_rate>  <!-- without this: every physics step, which swamps ROS -->
+    </plugin>
+  </gazebo>
+</robot>
