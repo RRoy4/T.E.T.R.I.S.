@@ -1,4 +1,4 @@
-# Swarm Bot Simulation: How to Run It and What Is Happening
+# Multiple Swarm Bots Simulation:
 
 ROS 2 Jazzy + Gazebo Harmonic simulation of small cube robots.Any no.of bots can be spawned. Docked robots form chains using the latching principle that drive as one body.
 
