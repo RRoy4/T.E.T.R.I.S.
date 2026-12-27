@@ -1,8 +1,6 @@
 # Swarm Bot Simulation: How to Run It and What Is Happening
 
-ROS 2 Jazzy + Gazebo Harmonic simulation of small cube robots. You can spawn **any number of robots**,
-drive each one, tilt it, turn its front wheel, and dock any robot to the back of any other with a
-**motor-driven latch**. Docked robots form chains that drive as one body.
+ROS 2 Jazzy + Gazebo Harmonic simulation of small cube robots.Any no.of bots can be spawned. Docked robots form chains using the latching principle that drive as one body.
 
 ---
 
@@ -96,22 +94,19 @@ other robot and clamp behind its 2 mm plate.
 
 ### Docking steps (`dock_manager.py`)
 
-1. **Check:** gap up to 2 cm, sideways up to 5 mm, heading up to 5 degrees, both robots level. If it fails,
+1. Gap up to 2 cm, sideways up to 5 mm, heading up to 5 degrees, both robots level. If it fails,
    the message gives the measured values.
-2. **Press:** creep forward until the faces touch.
-3. **Align:** turn the front wheel to the nearest position where the hooks face the windows (every 90 degrees).
-4. **Close:** run the latch motor to 90 degrees. If the robots are then more than 1.5 mm apart, the hooks have
+2. Creep forward until the faces touch.
+3. Run the latch motor to 90 degrees. If the robots are then more than 1.5 mm apart, the hooks have
    missed and open again.
-5. **Hold.**
 
 Undocking runs the motor back, and the robots separate once the hooks have let go of the plate (below 60
 degrees).
 
-### What is simplified
 
 - **The hold is a simulated weld, not hook contact.** The horns move exactly as designed, but they have no
   collision shape. Once the latch is locked, the `SwarmDock` plugin fixes the two robots together. So this
-  simulation shows the motion and sequence. It does **not** test how much load the hooks can carry.
+  simulation shows the motion and sequence. It does not test how much load the hooks can carry.
 - **The linkage is calculated.** Gazebo's physics engine cannot simulate closed linkages, so the plugin works
   out each slider and horn from the motor angle, with the formulas of the design file. Rods are not drawn.
 - **Windows are painted on.** The cube is solid, so horns disappear into it.
@@ -119,7 +114,7 @@ degrees).
   locked (90).
 - Assumed because the design file does not give them: horn width 5 mm, window width 8 mm, motor speed 1.5 rad/s.
 
-### Two things for the CAD
+
 
 - **The front wheel must be thick enough.** The latch needs about 22.3 mm of depth. The model used 10 mm, which
   was only an assumed value, so it is now 23 mm.
