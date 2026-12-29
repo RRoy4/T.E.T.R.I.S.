@@ -16,5 +16,5 @@ target_link_options(SwarmDock PRIVATE LINKER:--as-needed)
 
 install(TARGETS SwarmDock LIBRARY DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY urdf launch meshes worlds DESTINATION share/${PROJECT_NAME})
-install(PROGRAMS scripts/teleop_swarm.py scripts/dock_manager.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/teleop_swarm.py scripts/dock_manager.py scripts/auto_dock.py DESTINATION lib/${PROJECT_NAME})
 ament_package()

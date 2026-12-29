@@ -182,3 +182,34 @@ Dock manager limits can be changed in `sim.launch.py` with parameters: `gap_tol`
 | `t` says `level both bots first` | press `o` on the tilted robot |
 | `waiting for the SwarmDock plugin` | look for `SwarmDock` errors in terminal 1, then run `colcon build` again |
 | An old simulation is still running | `pkill -f "gz sim"; pkill -f ros_gz; pkill -f dock_manager` |
+
+---
+
+## Autonomous Navigation & Docking (`auto_dock.py`)
+
+Added a closed-loop ROS 2 node (`scripts/auto_dock.py`) that autonomously navigates any chaser robot to any target robot's back face and triggers the latching sequence via `dock_manager.py`.
+
+### Key points:
+* Collision Avoidance: Automatically detours around the nearer side if the chaser starts in front of the target.
+* Precision Approach: Uses target-frame lateral and heading P-control to satisfy dock_manager.py tolerances before publishing /dock_request.
+* Auto-Retry & Exit: Retries from INIT if latching misses, and exits cleanly once DOCKED is confirmed on /dock_status.
+
+### Control Flow
+```text
+INIT ─(in front)─► DETOUR (0.35m side clearance) ─► STAGING (0.35m behind) ─► ALIGN (<1.7°) ─► APPROACH ─► DOCK ─► DONE
+```
+
+Terminal 1:
+
+```ros2 launch swarm_bot sim.launch.py bots:=3```
+
+Terminal 2:
+Default: bot1 docks to bot2
+
+```ros2 run swarm_bot auto_dock.py```
+
+Custom pair / multi-bot chain (e.g., bot2 -> bot3, then bot1 -> bot2)
+
+```ros2 run swarm_bot auto_dock.py --ros-args -p chaser:=bot2 -p target:=bot3```
+
+```ros2 run swarm_bot auto_dock.py --ros-args -p chaser:=bot1 -p target:=bot2```
